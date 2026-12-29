@@ -199,7 +199,7 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
                     androidx.compose.material3.Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF9C8CFF))
                 }
                 SettingRow("AI model", "Real-ESRGAN x4")
-                HorizontalHorizontalDivider(color = Color(0xFF303746))
+                HorizontalDivider(color = Color(0xFF303746))
                 SettingRow("Inference", "NCNN · GPU / CPU fallback")
                 HorizontalDivider(color = Color(0xFF303746))
                 SettingRow("Output", "Up to 4× resolution")
