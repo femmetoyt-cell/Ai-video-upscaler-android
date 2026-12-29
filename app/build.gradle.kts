@@ -5,6 +5,53 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+val prepareRealEsrganNativeRuntime by tasks.registering {
+    val runtimeDir = layout.buildDirectory.dir("generated/realsr-jni/arm64-v8a")
+    outputs.dir(runtimeDir)
+    outputs.upToDateWhen {
+        val dir = runtimeDir.get().asFile
+        listOf("librealsr-ncnn.so", "libncnn.so", "libomp.so", "libc++_shared.so")
+            .all { java.io.File(dir, it).isFile }
+    }
+    doLast {
+        val dir = runtimeDir.get().asFile
+        dir.mkdirs()
+        val archive = layout.buildDirectory.file("downloads/realsr-assets-1.11.1.zip").get().asFile
+        archive.parentFile.mkdirs()
+        if (!archive.isFile || archive.length() < 170_000_000L) {
+            archive.delete()
+            val connection = java.net.URL(
+                "https://github.com/tumuyan/RealSR-NCNN-Android/releases/download/1.11.1/assets.zip",
+            ).openConnection()
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 180_000
+            connection.getInputStream().use { input ->
+                archive.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+
+        val wanted = setOf("realsr-ncnn", "libncnn.so", "libomp.so", "libc++_shared.so")
+        val found = mutableSetOf<String>()
+        java.util.zip.ZipFile(archive).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (!entry.isDirectory) {
+                    val basename = entry.name.substringAfterLast('/').substringAfterLast('\\')
+                    if (basename in wanted && basename !in found) {
+                        val targetName = if (basename == "realsr-ncnn") "librealsr-ncnn.so" else basename
+                        zip.getInputStream(entry).use { input ->
+                            java.io.File(dir, targetName).outputStream().use { output -> input.copyTo(output) }
+                        }
+                        found += basename
+                    }
+                }
+            }
+        }
+        check(found == wanted) { "Real-ESRGAN ARM64 runtime is incomplete. Found: $found" }
+    }
+}
+
 android {
     namespace = "com.femmetoyt.videoupscaler"
     compileSdk = 35
@@ -13,9 +60,12 @@ android {
         applicationId = "com.femmetoyt.videoupscaler"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        ndk { abiFilters += "arm64-v8a" }
     }
+
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/realsr-jni"))
 
     buildFeatures { compose = true }
 
@@ -24,6 +74,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))) {
+        dependsOn(prepareRealEsrganNativeRuntime)
+    }
 }
 
 dependencies {
