@@ -27,15 +27,21 @@ internal class RealEsrganAssets(private val context: Context) {
 
     fun ensureInstalled(onDownloadProgress: (Int) -> Unit): RuntimeFiles {
         val root = File(context.filesDir, "realsr-runtime")
-        val executable = File(root, "realsr-ncnn")
+        // Android 10+ blocks exec() for downloaded files under writable app storage.
+        // The executable and its dependencies are packaged in jniLibs and extracted
+        // by PackageManager into this read-only native library directory.
+        val nativeDirectory = File(context.applicationInfo.nativeLibraryDir)
+        val executable = File(nativeDirectory, "librealsr-ncnn.so")
         val modelDirectory = File(root, "models-Real-ESRGAN")
         val modelParam = File(modelDirectory, "x4.param")
         val modelWeights = File(modelDirectory, "x4.bin")
-        val libraries = listOf("libncnn.so", "libomp.so", "libc++_shared.so").map { File(root, it) }
+        val libraries = listOf("libncnn.so", "libomp.so", "libc++_shared.so").map { File(nativeDirectory, it) }
 
-        if (executable.exists() && modelParam.exists() && modelWeights.exists() && libraries.all { it.exists() }) {
-            executable.setExecutable(true, true)
-            return RuntimeFiles(executable, root, modelDirectory)
+        check(executable.isFile && executable.canExecute() && libraries.all { it.isFile }) {
+            "The packaged ARM64 AI runtime is missing. Reinstall the latest app build."
+        }
+        if (modelParam.exists() && modelWeights.exists()) {
+            return RuntimeFiles(executable, nativeDirectory, modelDirectory)
         }
 
         root.deleteRecursively()
@@ -45,11 +51,8 @@ internal class RealEsrganAssets(private val context: Context) {
         extractRuntime(archive, root)
         archive.delete()
 
-        check(executable.exists()) { "The AI runtime executable was not found in the model package." }
         check(modelParam.exists() && modelWeights.exists()) { "The Real-ESRGAN x4 model files are missing." }
-        check(libraries.all { it.exists() }) { "The AI runtime's native libraries are incomplete." }
-        executable.setExecutable(true, true)
-        return RuntimeFiles(executable, root, modelDirectory)
+        return RuntimeFiles(executable, nativeDirectory, modelDirectory)
     }
 
     private fun downloadArchive(
@@ -113,9 +116,6 @@ internal class RealEsrganAssets(private val context: Context) {
                     val basename = normalized.substringAfterLast('/')
                     val target =
                         when {
-                            basename == "realsr-ncnn" -> File(destination, basename)
-                            basename in setOf("libncnn.so", "libomp.so", "libc++_shared.so") ->
-                                File(destination, basename)
                             normalized.endsWith("models-Real-ESRGAN/x4.param") ->
                                 File(modelDirectory, "x4.param")
                             normalized.endsWith("models-Real-ESRGAN/x4.bin") ->
