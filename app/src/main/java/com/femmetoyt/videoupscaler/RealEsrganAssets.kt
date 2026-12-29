@@ -1,4 +1,4 @@
-package com.femmetoy.videoupscaler
+package com.femmetoyt.videoupscaler
 
 import android.content.Context
 import java.io.BufferedInputStream
