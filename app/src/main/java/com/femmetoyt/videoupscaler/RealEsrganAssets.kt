@@ -38,6 +38,7 @@ internal class RealEsrganAssets(private val context: Context) {
             return RuntimeFiles(executable, root, modelDirectory)
         }
 
+        root.deleteRecursively()
         root.mkdirs()
         val archive = File(context.cacheDir, "realsr-assets-1.11.1.zip")
         downloadArchive(archive, onDownloadProgress)
@@ -52,7 +53,7 @@ internal class RealEsrganAssets(private val context: Context) {
     }
 
     private fun downloadArchive(destination: File, onProgress: (Int) -> Unit) {
-        if (destination.exists() && destination.length() > ARCHIVE_SIZE_BYTES * 9 / 10) return
+        if (destination.exists() && destination.length() == ARCHIVE_SIZE_BYTES) return
         destination.delete()
         val connection = (URL(DOWNLOAD_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 30_000
