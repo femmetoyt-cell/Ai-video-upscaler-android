@@ -113,7 +113,6 @@ internal class RealEsrganAssets(private val context: Context) {
             while (entry != null) {
                 if (!entry.isDirectory) {
                     val normalized = entry.name.replace('\\', '/')
-                    val basename = normalized.substringAfterLast('/')
                     val target =
                         when {
                             normalized.endsWith("models-Real-ESRGAN/x4.param") ->
