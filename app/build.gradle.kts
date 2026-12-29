@@ -38,7 +38,10 @@ val prepareRealEsrganNativeRuntime by tasks.registering {
                 val entry = entries.nextElement()
                 if (!entry.isDirectory) {
                     val basename = entry.name.substringAfterLast('/').substringAfterLast('\\')
-                    if (basename in wanted && basename !in found) {
+                    val hasAbiDirectory = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+                        .any { entry.name.contains(it) }
+                    val isArm64Entry = entry.name.contains("arm64-v8a") || !hasAbiDirectory
+                    if (isArm64Entry && basename in wanted && basename !in found) {
                         val targetName = if (basename == "realsr-ncnn") "librealsr-ncnn.so" else basename
                         zip.getInputStream(entry).use { input ->
                             java.io.File(dir, targetName).outputStream().use { output -> input.copyTo(output) }
