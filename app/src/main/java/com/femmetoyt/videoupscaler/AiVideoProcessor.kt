@@ -7,6 +7,7 @@ import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
 import java.io.FileOutputStream
+import android.os.StatFs
 import java.util.concurrent.Executors
 
 /**
@@ -45,6 +46,11 @@ internal class AiVideoProcessor(private val context: Context) {
             } ?: error("Could not read the selected video.")
 
             check(input.length() > 0L) { "The selected video is empty." }
+            val availableBytes = StatFs(context.cacheDir.absolutePath).availableBytes
+            val requiredBytes = input.length() * 8L + 512L * 1024L * 1024L
+            check(availableBytes >= requiredBytes) {
+                "Not enough free storage for frame processing. Free up space and try again."
+            }
 
             callback.onStatus("Checking video frame rate…")
             val frameRate = probeFrameRate(input)
