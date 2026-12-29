@@ -1,4 +1,4 @@
-package com.femmetoyt.videoupscaler
+package com.femmetoy.videoupscaler
 
 import android.net.Uri
 import android.os.Bundle
