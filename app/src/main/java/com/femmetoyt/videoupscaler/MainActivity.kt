@@ -1,5 +1,7 @@
 package com.femmetoyt.videoupscaler
 
+import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -38,19 +40,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0B0D12)
-                ) {
-                    UpscalerHome(
-                        fileNameFor = { uri -> displayName(uri) }
-                    )
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0D12)) {
+                    UpscalerHome(fileNameFor = { uri -> displayName(uri) })
                 }
             }
         }
@@ -66,41 +73,45 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun UpscalerHome(fileNameFor: (Uri) -> String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val selectedUri = remember { mutableStateOf<Uri?>(null) }
     val selectedName = remember { mutableStateOf<String?>(null) }
+    val status = remember { mutableStateOf("Choose a video to begin.") }
+    val isExporting = remember { mutableStateOf(false) }
+
+    val exportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("video/mp4")
+    ) { destination ->
+        val source = selectedUri.value
+        if (destination != null && source != null) {
+            isExporting.value = true
+            status.value = "Preparing video…"
+            exportResizedVideo(context, source, destination) { message ->
+                status.value = message
+                isExporting.value = false
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         selectedUri.value = uri
         selectedName.value = uri?.let(fileNameFor)
+        status.value = if (uri == null) "No video selected." else "Ready to export."
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp, vertical = 28.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "VIDEO UPSCALER",
-                color = Color(0xFF9BA8C2),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "More detail.\nLocally processed.",
-                color = Color(0xFFF3F5FA),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "AI super-resolution, designed to run on your device.",
-                color = Color(0xFFA6ADBB),
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Text("VIDEO UPSCALER", color = Color(0xFF9BA8C2), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("More detail.\nLocally processed.", color = Color(0xFFF3F5FA), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+            Text("On-device video resizing and MP4 export.", color = Color(0xFFA6ADBB), style = MaterialTheme.typography.bodyMedium)
         }
 
         Card(
@@ -108,29 +119,14 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25))
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "SOURCE VIDEO",
-                        color = Color(0xFFB9C2D4),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Text("SOURCE VIDEO", color = Color(0xFFB9C2D4), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.weight(1f))
-                    androidx.compose.material3.Icon(
-                        imageVector = Icons.Default.Movie,
-                        contentDescription = null,
-                        tint = Color(0xFF9C8CFF)
-                    )
+                    androidx.compose.material3.Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFF9C8CFF))
                 }
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .background(Color(0xFF10131B), RoundedCornerShape(14.dp)),
+                    modifier = Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF10131B), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (selectedName.value == null) {
@@ -139,19 +135,11 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("VIDEO SELECTED", color = Color(0xFF9C8CFF), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = selectedName.value.orEmpty(),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Text(selectedName.value.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
-                Button(
-                    onClick = { picker.launch("video/*") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Button(onClick = { picker.launch("video/*") }, modifier = Modifier.fillMaxWidth(), enabled = !isExporting.value) {
                     androidx.compose.material3.Icon(Icons.Default.OpenInNew, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (selectedUri.value == null) "Select video" else "Change video")
@@ -164,32 +152,92 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25))
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("PROCESSING", color = Color(0xFFB9C2D4), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("EXPORT", color = Color(0xFFB9C2D4), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 SettingRow("Processing", "On-device")
                 Divider(color = Color(0xFF303746))
-                SettingRow("Target quality", "Maximum")
+                SettingRow("Resize", "Up to 2×")
                 Divider(color = Color(0xFF303746))
-                SettingRow("Export", "MP4")
+                SettingRow("Container", "MP4")
+                Divider(color = Color(0xFF303746))
+                SettingRow("Audio", "Preserved when supported")
             }
         }
 
         Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = {},
-            enabled = false,
+        Button(
+            onClick = { exportPicker.launch("upscaled-video.mp4") },
+            enabled = selectedUri.value != null && !isExporting.value,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("AI engine is being integrated")
+            Text(if (isExporting.value) "Processing…" else "Export MP4")
         }
+        Text(status.value, color = Color(0xFFA6ADBB), style = MaterialTheme.typography.bodySmall)
         Text(
-            text = "Your selected video stays on this device. Upscaling is not available in this preview build yet.",
+            "Current build uses standard video scaling, not AI super-resolution. The NCNN/Real-ESRGAN model is still being integrated.",
             color = Color(0xFF7F899B),
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun exportResizedVideo(
+    context: Context,
+    source: Uri,
+    destination: Uri,
+    onFinished: (String) -> Unit
+) {
+    val retriever = MediaMetadataRetriever()
+    val tempFile = File(context.cacheDir, "video-upscale-${System.currentTimeMillis()}.mp4")
+    try {
+        retriever.setDataSource(context, source)
+        val sourceWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            ?: error("Could not read video width.")
+        val sourceHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            ?: error("Could not read video height.")
+        val longest = maxOf(sourceWidth, sourceHeight)
+        val scale = minOf(2f, 3840f / longest.toFloat())
+        val outputWidth = ((sourceWidth * scale).toInt() / 2) * 2
+        val outputHeight = ((sourceHeight * scale).toInt() / 2) * 2
+        retriever.release()
+
+        val effects = Effects(
+            emptyList(),
+            listOf(Presentation.createForWidthAndHeight(outputWidth.coerceAtLeast(2), outputHeight.coerceAtLeast(2), Presentation.LAYOUT_SCALE_TO_FIT))
+        )
+        val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(source)).setEffects(effects).build()
+        val transformer = Transformer.Builder(context)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
+                    try {
+                        val input = tempFile.inputStream()
+                        val output = context.contentResolver.openOutputStream(destination, "w")
+                            ?: error("Could not open the selected export location.")
+                        input.use { sourceStream -> output.use { destinationStream -> sourceStream.copyTo(destinationStream) } }
+                        tempFile.delete()
+                        onFinished("Export complete. MP4 saved.")
+                    } catch (exception: Exception) {
+                        tempFile.delete()
+                        onFinished("Export could not be saved: ${exception.message ?: "unknown error"}")
+                    }
+                }
+
+                override fun onError(
+                    composition: androidx.media3.transformer.Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    tempFile.delete()
+                    onFinished("Export failed: ${exportException.message ?: "unsupported video"}")
+                }
+            })
+            .build()
+        transformer.start(editedItem, tempFile.absolutePath)
+    } catch (exception: Exception) {
+        try { retriever.release() } catch (_: Exception) { }
+        tempFile.delete()
+        onFinished("Could not start export: ${exception.message ?: "unsupported video"}")
     }
 }
 
