@@ -1,3 +1,7 @@
+import java.io.File
+import java.net.URL
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,7 +15,7 @@ val prepareRealEsrganNativeRuntime by tasks.registering {
     outputs.upToDateWhen {
         val dir = runtimeDir.get().asFile
         listOf("librealsr-ncnn.so", "libncnn.so", "libomp.so", "libc++_shared.so")
-            .all { java.io.File(dir, it).isFile }
+            .all { File(dir, it).isFile }
     }
     doLast {
         val dir = runtimeDir.get().asFile
@@ -20,7 +24,7 @@ val prepareRealEsrganNativeRuntime by tasks.registering {
         archive.parentFile.mkdirs()
         if (!archive.isFile || archive.length() < 170_000_000L) {
             archive.delete()
-            val connection = java.net.URL(
+            val connection = URL(
                 "https://github.com/tumuyan/RealSR-NCNN-Android/releases/download/1.11.1/assets.zip",
             ).openConnection()
             connection.connectTimeout = 30_000
@@ -32,7 +36,7 @@ val prepareRealEsrganNativeRuntime by tasks.registering {
 
         val wanted = setOf("realsr-ncnn", "libncnn.so", "libomp.so", "libc++_shared.so")
         val found = mutableSetOf<String>()
-        java.util.zip.ZipFile(archive).use { zip ->
+        ZipFile(archive).use { zip ->
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
