@@ -81,11 +81,18 @@ internal class AiVideoProcessor(private val context: Context) {
             }
 
             callback.onStatus("Rebuilding video and preserving original audio…")
-            val encodeCommand = "-hide_banner -y -framerate $frameRate -i ${quote(File(framesOut, "frame-%08d.jpg"))} -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a copy -shortest -movflags +faststart ${quote(encoded)}"
-            var encodeSession = FFmpegKit.execute(encodeCommand)
+            val frameSequence = quote(File(framesOut, "frame-%08d.jpg"))
+            val videoAndAudioCopy = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a copy -shortest -movflags +faststart ${quote(encoded)}"
+            var encodeSession = FFmpegKit.execute(videoAndAudioCopy)
             if (!ReturnCode.isSuccess(encodeSession.returnCode)) {
-                val fallbackCommand = "-hide_banner -y -framerate $frameRate -i ${quote(File(framesOut, "frame-%08d.jpg"))} -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v mpeg4 -q:v 2 -c:a copy -shortest -movflags +faststart ${quote(encoded)}"
-                encodeSession = FFmpegKit.execute(fallbackCommand)
+                encoded.delete()
+                val videoAndAac = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
+                encodeSession = FFmpegKit.execute(videoAndAac)
+            }
+            if (!ReturnCode.isSuccess(encodeSession.returnCode)) {
+                encoded.delete()
+                val softwareFallback = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v mpeg4 -q:v 2 -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
+                encodeSession = FFmpegKit.execute(softwareFallback)
             }
             check(ReturnCode.isSuccess(encodeSession.returnCode) && encoded.exists() && encoded.length() > 0) {
                 "Video encoding failed: ${encodeSession.failStackTrace ?: encodeSession.allLogsAsString.takeLast(600)}"
