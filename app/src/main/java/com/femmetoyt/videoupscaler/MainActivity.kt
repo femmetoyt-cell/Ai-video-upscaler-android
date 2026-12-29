@@ -1,4 +1,4 @@
-package com.femmetoy.videoupscaler
+package com.femmetoyt.videoupscaler
 
 import android.net.Uri
 import android.os.Bundle
@@ -26,11 +26,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -175,7 +175,7 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isProcessing.value,
                 ) {
-                    androidx.compose.material3.Icon(Icons.Default.OpenInNew, contentDescription = null)
+                    androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(if (selectedUri.value == null) "Select video" else "Change video")
                 }
@@ -199,7 +199,7 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
                     androidx.compose.material3.Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF9C8CFF))
                 }
                 SettingRow("AI model", "Real-ESRGAN x4")
-                Divider(color = Color(0xFF303746))
+                HorizontalDivider(color = Color(0xFF303746))
                 SettingRow("Inference", "NCNN · GPU / CPU fallback")
                 Divider(color = Color(0xFF303746))
                 SettingRow("Output", "Up to 4× resolution")
