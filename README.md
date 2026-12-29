@@ -1,25 +1,31 @@
 # AI Video Upscaler for Android
 
-An offline-first Android video upscaler focused on output quality. The target architecture is native video decode/encode with an on-device super-resolution model; source video and audio should remain local.
+An offline-first Android video processing app. The target is high-quality, frame-by-frame AI super-resolution with all processing performed locally.
 
-## Current status
+## Implemented
 
-Project bootstrap. The Android shell and media workflow are being built first. AI inference is not yet implemented, so this repository does not yet produce AI-upscaled output.
+- Kotlin + Jetpack Compose Android application.
+- System video picker and user-selected MP4 export destination.
+- On-device Media3 video processing.
+- Resolution resize capped at 3840 pixels on the longest edge.
+- MP4 output with audio retained when the source and device encoder support it.
+- GitHub Actions debug APK build.
 
-## Planned pipeline
+**Important:** the current export path performs standard scaling and video re-encoding. It is not AI super-resolution yet. The Real-ESRGAN/NCNN inference engine and frame-by-frame video integration remain in development.
 
-1. Select a video using Android's system photo picker.
-2. Inspect resolution, frame rate, duration, and available storage.
-3. Run frame-by-frame super-resolution on-device, with hardware-aware tiling and memory limits.
-4. Re-encode video while preserving audio, rotation, and timestamps.
-5. Export MP4 to a user-selected location.
+## Planned AI pipeline
+
+1. Decode source video frames without loading the full video into memory.
+2. Run Real-ESRGAN/NCNN inference on each frame, using GPU acceleration where supported and tiled processing for memory control.
+3. Re-encode frames while preserving timestamps, rotation, and the original audio track.
+4. Export the completed MP4 to the user's selected location.
 
 ## Build
 
-Open this project in Android Studio with JDK 17 and Android SDK 35, or run:
+Open in Android Studio with JDK 17 and Android SDK 35, or run:
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-The GitHub Actions workflow builds the debug APK on pushes and pull requests.
+The GitHub Actions workflow builds a debug APK on pushes and pull requests.
