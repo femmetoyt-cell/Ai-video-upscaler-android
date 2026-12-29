@@ -75,63 +75,85 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val processor = remember { AiVideoProcessor(context.applicationContext) }
 
-    val exportPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("video/mp4")
-    ) { destination ->
-        val source = selectedUri.value
-        if (destination != null && source != null) {
-            isProcessing.value = true
-            status.value = "Starting AI processing…"
-            processor.start(source, destination, object : AiVideoProcessor.Callback {
-                override fun onStatus(message: String) {
-                    mainHandler.post { status.value = message }
-                }
+    val exportPicker =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("video/mp4"),
+        ) { destination ->
+            val source = selectedUri.value
+            if (destination != null && source != null) {
+                isProcessing.value = true
+                status.value = "Starting AI processing…"
+                processor.start(
+                    source,
+                    destination,
+                    object : AiVideoProcessor.Callback {
+                        override fun onStatus(message: String) {
+                            mainHandler.post { status.value = message }
+                        }
 
-                override fun onComplete(message: String) {
-                    mainHandler.post {
-                        status.value = message
-                        isProcessing.value = false
-                    }
-                }
-            })
+                        override fun onComplete(message: String) {
+                            mainHandler.post {
+                                status.value = message
+                                isProcessing.value = false
+                            }
+                        }
+                    },
+                )
+            }
         }
-    }
 
-    val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        selectedUri.value = uri
-        selectedName.value = uri?.let(fileNameFor)
-        status.value = if (uri == null) "No video selected." else "Ready for AI enhancement."
-    }
+    val picker =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.GetContent(),
+        ) { uri ->
+            selectedUri.value = uri
+            selectedName.value = uri?.let(fileNameFor)
+            status.value = if (uri == null) "No video selected." else "Ready for AI enhancement."
+        }
 
     Column(
-        modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        modifier =
+            Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("AI VIDEO UPSCALER", color = Color(0xFF9BA8C2), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text("More detail.\nProcessed on-device.", color = Color(0xFFF3F5FA), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-            Text("Real-ESRGAN super-resolution. Your video stays on your device.", color = Color(0xFFA6ADBB), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "More detail.\nProcessed on-device.",
+                color = Color(0xFFF3F5FA),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "Real-ESRGAN super-resolution. Your video stays on your device.",
+                color = Color(0xFFA6ADBB),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25))
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25)),
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("SOURCE VIDEO", color = Color(0xFFB9C2D4), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "SOURCE VIDEO",
+                        color = Color(0xFFB9C2D4),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     Spacer(Modifier.weight(1f))
                     androidx.compose.material3.Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFF9C8CFF))
                 }
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(150.dp)
-                        .background(Color(0xFF10131B), RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier.fillMaxWidth().height(150.dp)
+                            .background(Color(0xFF10131B), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (selectedName.value == null) {
                         Text("Choose a video to begin", color = Color(0xFF8992A3))
@@ -139,14 +161,19 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("VIDEO SELECTED", color = Color(0xFF9C8CFF), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(6.dp))
-                            Text(selectedName.value.orEmpty(), color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                selectedName.value.orEmpty(),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                     }
                 }
                 Button(
                     onClick = { picker.launch("video/*") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isProcessing.value
+                    enabled = !isProcessing.value,
                 ) {
                     androidx.compose.material3.Icon(Icons.Default.OpenInNew, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -158,11 +185,16 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25))
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF171B25)),
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("AI ENHANCEMENT", color = Color(0xFFB9C2D4), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "AI ENHANCEMENT",
+                        color = Color(0xFFB9C2D4),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     Spacer(Modifier.weight(1f))
                     androidx.compose.material3.Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF9C8CFF))
                 }
@@ -182,7 +214,7 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
         Button(
             onClick = { exportPicker.launch("ai-upscaled-video.mp4") },
             enabled = selectedUri.value != null && !isProcessing.value,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(if (isProcessing.value) "Processing…" else "AI upscale and export")
         }
@@ -190,17 +222,20 @@ private fun UpscalerHome(fileNameFor: (Uri) -> String) {
         Text(
             "First use downloads the AI runtime and model package (about 189 MB). It is stored on your device and works offline afterward.",
             color = Color(0xFF7F899B),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }
 
 @Composable
-private fun SettingRow(label: String, value: String) {
+private fun SettingRow(
+    label: String,
+    value: String,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Color(0xFF929BAD), style = MaterialTheme.typography.bodyMedium)
         Text(value, color = Color(0xFFE7EAF1), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)

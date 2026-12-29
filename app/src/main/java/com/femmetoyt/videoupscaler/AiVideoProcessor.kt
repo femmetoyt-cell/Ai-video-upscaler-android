@@ -2,12 +2,12 @@ package com.femmetoy.videoupscaler
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
 import java.io.FileOutputStream
-import android.os.StatFs
 import java.util.concurrent.Executors
 
 /**
@@ -17,12 +17,17 @@ import java.util.concurrent.Executors
 internal class AiVideoProcessor(private val context: Context) {
     interface Callback {
         fun onStatus(message: String)
+
         fun onComplete(message: String)
     }
 
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun start(source: Uri, destination: Uri, callback: Callback) {
+    fun start(
+        source: Uri,
+        destination: Uri,
+        callback: Callback,
+    ) {
         worker.execute {
             try {
                 process(source, destination, callback)
@@ -32,7 +37,11 @@ internal class AiVideoProcessor(private val context: Context) {
         }
     }
 
-    private fun process(source: Uri, destination: Uri, callback: Callback) {
+    private fun process(
+        source: Uri,
+        destination: Uri,
+        callback: Callback,
+    ) {
         val work = File(context.cacheDir, "ai-video-${System.currentTimeMillis()}").apply { mkdirs() }
         val input = File(work, "source.mp4")
         val framesIn = File(work, "frames-in").apply { mkdirs() }
@@ -55,9 +64,10 @@ internal class AiVideoProcessor(private val context: Context) {
             callback.onStatus("Checking video frame rate…")
             val frameRate = probeFrameRate(input)
             callback.onStatus("Preparing the on-device AI engine…")
-            val runtime = RealEsrganAssets(context).ensureInstalled { percent ->
-                callback.onStatus("Downloading AI engine and models: $percent% (one-time, about 189 MB)…")
-            }
+            val runtime =
+                RealEsrganAssets(context).ensureInstalled { percent ->
+                    callback.onStatus("Downloading AI engine and models: $percent% (one-time, about 189 MB)…")
+                }
 
             callback.onStatus("Extracting video frames…")
             val extractCommand = "-hide_banner -y -i ${quote(input)} -map 0:v:0 -vsync 0 -q:v 2 ${quote(File(framesIn, "frame-%08d.jpg"))}"
@@ -82,16 +92,22 @@ internal class AiVideoProcessor(private val context: Context) {
 
             callback.onStatus("Rebuilding video and preserving original audio…")
             val frameSequence = quote(File(framesOut, "frame-%08d.jpg"))
-            val videoAndAudioCopy = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a copy -shortest -movflags +faststart ${quote(encoded)}"
+            val videoAndAudioCopy = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(
+                input,
+            )} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a copy -shortest -movflags +faststart ${quote(encoded)}"
             var encodeSession = FFmpegKit.execute(videoAndAudioCopy)
             if (!ReturnCode.isSuccess(encodeSession.returnCode)) {
                 encoded.delete()
-                val videoAndAac = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
+                val videoAndAac = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(
+                    input,
+                )} -map 0:v:0 -map 1:a? -c:v h264_mediacodec -b:v 24M -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
                 encodeSession = FFmpegKit.execute(videoAndAac)
             }
             if (!ReturnCode.isSuccess(encodeSession.returnCode)) {
                 encoded.delete()
-                val softwareFallback = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(input)} -map 0:v:0 -map 1:a? -c:v mpeg4 -q:v 2 -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
+                val softwareFallback = "-hide_banner -y -framerate $frameRate -i $frameSequence -i ${quote(
+                    input,
+                )} -map 0:v:0 -map 1:a? -c:v mpeg4 -q:v 2 -c:a aac -b:a 192k -shortest -movflags +faststart ${quote(encoded)}"
                 encodeSession = FFmpegKit.execute(softwareFallback)
             }
             check(ReturnCode.isSuccess(encodeSession.returnCode) && encoded.exists() && encoded.length() > 0) {
@@ -109,7 +125,9 @@ internal class AiVideoProcessor(private val context: Context) {
     }
 
     private fun probeFrameRate(input: File): String {
-        val command = "-v error -select_streams v:0 -show_entries stream=avg_frame_rate -of default=noprint_wrappers=1:nokey=1 ${quote(input)}"
+        val command = "-v error -select_streams v:0 -show_entries stream=avg_frame_rate -of default=noprint_wrappers=1:nokey=1 ${quote(
+            input,
+        )}"
         val output = FFprobeKit.execute(command).output.trim().lineSequence().firstOrNull().orEmpty()
         val parts = output.split('/')
         if (parts.size == 2) {
@@ -120,7 +138,10 @@ internal class AiVideoProcessor(private val context: Context) {
         return "30/1"
     }
 
-    private fun executeFfmpeg(command: String, failure: String) {
+    private fun executeFfmpeg(
+        command: String,
+        failure: String,
+    ) {
         val session = FFmpegKit.execute(command)
         check(ReturnCode.isSuccess(session.returnCode)) {
             "$failure ${session.failStackTrace ?: session.allLogsAsString.takeLast(500)}"
@@ -131,20 +152,22 @@ internal class AiVideoProcessor(private val context: Context) {
         runtime: RealEsrganAssets.RuntimeFiles,
         inputDirectory: File,
         outputDirectory: File,
-        useGpu: Boolean
+        useGpu: Boolean,
     ): Int {
-        val command = listOf(
-            runtime.executable.absolutePath,
-            "-i", inputDirectory.absolutePath,
-            "-o", outputDirectory.absolutePath,
-            "-s", "4",
-            "-t", "128",
-            "-m", runtime.modelDirectory.absolutePath,
-            "-g", if (useGpu) "0" else "-1"
-        )
-        val builder = ProcessBuilder(command)
-            .directory(runtime.libraryDirectory)
-            .redirectErrorStream(true)
+        val command =
+            listOf(
+                runtime.executable.absolutePath,
+                "-i", inputDirectory.absolutePath,
+                "-o", outputDirectory.absolutePath,
+                "-s", "4",
+                "-t", "128",
+                "-m", runtime.modelDirectory.absolutePath,
+                "-g", if (useGpu) "0" else "-1",
+            )
+        val builder =
+            ProcessBuilder(command)
+                .directory(runtime.libraryDirectory)
+                .redirectErrorStream(true)
         builder.environment()["LD_LIBRARY_PATH"] = runtime.libraryDirectory.absolutePath
         val process = builder.start()
         process.inputStream.bufferedReader().useLines { lines ->
@@ -153,6 +176,5 @@ internal class AiVideoProcessor(private val context: Context) {
         return process.waitFor()
     }
 
-    private fun quote(file: File): String =
-        "'" + file.absolutePath.replace("'", "'\\''") + "'"
+    private fun quote(file: File): String = "'" + file.absolutePath.replace("'", "'\\''") + "'"
 }

@@ -22,7 +22,7 @@ internal class RealEsrganAssets(private val context: Context) {
     data class RuntimeFiles(
         val executable: File,
         val libraryDirectory: File,
-        val modelDirectory: File
+        val modelDirectory: File,
     )
 
     fun ensureInstalled(onDownloadProgress: (Int) -> Unit): RuntimeFiles {
@@ -52,15 +52,19 @@ internal class RealEsrganAssets(private val context: Context) {
         return RuntimeFiles(executable, root, modelDirectory)
     }
 
-    private fun downloadArchive(destination: File, onProgress: (Int) -> Unit) {
+    private fun downloadArchive(
+        destination: File,
+        onProgress: (Int) -> Unit,
+    ) {
         if (destination.exists() && destination.length() == ARCHIVE_SIZE_BYTES) return
         destination.delete()
-        val connection = (URL(DOWNLOAD_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 30_000
-            readTimeout = 120_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AI-Video-Upscaler-Android")
-        }
+        val connection =
+            (URL(DOWNLOAD_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 30_000
+                readTimeout = 120_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "AI-Video-Upscaler-Android")
+            }
         try {
             connection.connect()
             check(connection.responseCode in 200..299) {
@@ -96,7 +100,10 @@ internal class RealEsrganAssets(private val context: Context) {
         }
     }
 
-    private fun extractRuntime(archive: File, destination: File) {
+    private fun extractRuntime(
+        archive: File,
+        destination: File,
+    ) {
         val modelDirectory = File(destination, "models-Real-ESRGAN").apply { mkdirs() }
         ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
             var entry = zip.nextEntry
@@ -104,16 +111,17 @@ internal class RealEsrganAssets(private val context: Context) {
                 if (!entry.isDirectory) {
                     val normalized = entry.name.replace('\\', '/')
                     val basename = normalized.substringAfterLast('/')
-                    val target = when {
-                        basename == "realsr-ncnn" -> File(destination, basename)
-                        basename in setOf("libncnn.so", "libomp.so", "libc++_shared.so") ->
-                            File(destination, basename)
-                        normalized.endsWith("models-Real-ESRGAN/x4.param") ->
-                            File(modelDirectory, "x4.param")
-                        normalized.endsWith("models-Real-ESRGAN/x4.bin") ->
-                            File(modelDirectory, "x4.bin")
-                        else -> null
-                    }
+                    val target =
+                        when {
+                            basename == "realsr-ncnn" -> File(destination, basename)
+                            basename in setOf("libncnn.so", "libomp.so", "libc++_shared.so") ->
+                                File(destination, basename)
+                            normalized.endsWith("models-Real-ESRGAN/x4.param") ->
+                                File(modelDirectory, "x4.param")
+                            normalized.endsWith("models-Real-ESRGAN/x4.bin") ->
+                                File(modelDirectory, "x4.bin")
+                            else -> null
+                        }
                     if (target != null && !target.exists()) {
                         target.parentFile?.mkdirs()
                         FileOutputStream(target).use { output -> zip.copyTo(output) }
